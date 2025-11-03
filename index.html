@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-gray-50">
+<head>
+    <meta charset="UTF-M">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Firebase Classifieds</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom Tailwind Config -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                },
+            },
+        };
+    </script>
+    <style>
+        /* Simple modal fade-in */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        .modal-content {
+            transition: transform 0.25s ease;
+        }
+    </style>
+</head>
+<body class="h-full font-sans antialiased">
+    <div id="app" class="min-h-full">
+
+        <!-- Header -->
+        <nav class="bg-white shadow-sm fixed w-full z-10">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16">
+                    <div class="flex items-center">
+                        <svg class="h-8 w-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c.5 0 .962-.023 1.411-.065M12 21c-.5 0-.962-.023-1.411-.065M12 3a9.004 9.004 0 00-8.716 6.747M12 3a9.004 9.004 0 018.716 6.747M12 3c-.5 0-.962.023-1.411.065M12 3c.5 0 .962.023 1.411.065M12 15a3 3 0 100-6 3 3 0 000 6z" />
+                        </svg>
+                        <span class="ml-2 text-xl font-bold text-gray-900">Firebase Classifieds</span>
+                    </div>
+                    <div class="flex items-center space-x-4">
+                        <!-- Logged out state -->
+                        <div id="logged-out-links" class="hidden">
+                            <button id="show-login-btn" class="text-sm font-medium text-gray-600 hover:text-indigo-600">Log in</button>
+                            <button id="show-register-btn" class="ml-4 inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                Register
+                            </button>
+                        </div>
+                        <!-- Logged in state -->
+                        <div id="logged-in-links" class="hidden items-center space-x-4">
+                            <span id="user-email" class="text-sm font-medium text-gray-700"></span>
+                            <button id="show-post-ad-btn" class="inline-flex items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                Post New Ad
+                            </button>
+                            <button id="logout-btn" class="text-sm font-medium text-gray-600 hover:text-indigo-600">Log out</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <main class="pt-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+                <h1 class="text-3xl font-bold tracking-tight text-gray-900">Latest Listings</h1>
+                <div id="loading-spinner" class="mt-8 flex justify-center">
+                    <svg class="animate-spin h-8 w-8 text-indigo-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </div>
+                <div id="ads-container" class="mt-8 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-3">
+                    <!-- Ads will be injected here -->
+                    <p id="no-ads-message" class="text-gray-500 hidden">No ads posted yet. Be the first!</p>
+                </div>
+            </div>
+        </main>
+
+        <!-- Modals -->
+
+        <!-- Auth Modal (Login/Register) -->
+        <div id="auth-modal" class="modal fixed inset-0 z-50 overflow-y-auto bg-gray-500 bg-opacity-75 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-full p-4 text-center sm:p-0">
+                <div class="modal-content relative bg-white rounded-lg shadow-xl overflow-hidden max-w-md w-full p-8 transition-all transform opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+                    
+                    <!-- Login Form -->
+                    <div id="login-form">
+                        <h3 class="text-2xl font-bold text-center text-gray-900">Welcome Back</h3>
+                        <p class="text-center text-gray-500 mt-2">Please log in to your account.</p>
+                        <form id="login-form-element" class="mt-8 space-y-6">
+                            <div>
+                                <label for="login-email" class="sr-only">Email address</label>
+                                <input id="login-email" name="email" type="email" autocomplete="email" required class="appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Email address">
+                            </div>
+                            <div>
+                                <label for="login-password" class="sr-only">Password</label>
+                                <input id="login-password" name="password" type="password" autocomplete="current-password" required class="appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Password">
+                            </div>
+                            <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                Log In
+                            </button>
+                        </form>
+                        <p class="mt-6 text-center text-sm">
+                            Don't have an account? 
+                            <button id="switch-to-register" class="font-medium text-indigo-600 hover:text-indigo-500">Register here</button>
+                        </p>
+                    </div>
+
+                    <!-- Register Form -->
+                    <div id="register-form" class="hidden">
+                        <h3 class="text-2xl font-bold text-center text-gray-900">Create Account</h3>
+                        <p class="text-center text-gray-500 mt-2">Sign up to post ads.</p>
+                        <form id="register-form-element" class="mt-8 space-y-6">
+                            <div>
+                                <label for="register-email" class="sr-only">Email address</label>
+                                <input id="register-email" name="email" type="email" autocomplete="email" required class="appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Email address">
+                            </div>
+                            <div>
+                                <label for="register-password" class="sr-only">Password</l>
+                                <input id="register-password" name="password" type="password" autocomplete="new-password" required class="appearance-none rounded-lg relative block w-full px-3 py-3 border border-gray-300 placeholder-gray-500 text-gray-900 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm" placeholder="Password (6+ characters)">
+                            </div>
+                            <button type="submit" class="group relative w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                                Register
+                            </button>
+                        </form>
+                        <p class="mt-6 text-center text-sm">
+                            Already have an account? 
+                            <button id="switch-to-login" class="font-medium text-indigo-600 hover:text-indigo-500">Log in here</button>
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Post Ad Modal -->
+        <div id="post-ad-modal" class="modal fixed inset-0 z-50 overflow-y-auto bg-gray-500 bg-opacity-75 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-full p-4 text-center sm:p-0">
+                <div class="modal-content relative bg-white rounded-lg shadow-xl overflow-hidden max-w-lg w-full p-8 transition-all transform opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+                    <h3 class="text-2xl font-bold text-gray-900">Post a New Ad</h3>
+                    <form id="post-ad-form" class="mt-6 space-y-4">
+                        <div>
+                            <label for="ad-title" class="block text-sm font-medium text-gray-700">Title</label>
+                            <input type="text" name="title" id="ad-title" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        </div>
+                        <div>
+                            <label for="ad-price" class="block text-sm font-medium text-gray-700">Price</label>
+                            <div class="relative mt-1 rounded-lg shadow-sm">
+                                <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
+                                    <span class="text-gray-500 sm:text-sm">$</span>
+                                </div>
+                                <input type="number" name="price" id="ad-price" required class="block w-full rounded-lg border-gray-300 pl-7 pr-12 focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm" placeholder="0.00">
+                                <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3">
+                                    <span class="text-gray-500 sm:text-sm" id="currency">USD</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="ad-description" class="block text-sm font-medium text-gray-700">Description</label>
+                            <textarea id="ad-description" name="description" rows="4" required class="mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
+                        </div>
+                        <div class="flex justify-end space-x-3 pt-4">
+                            <button type="button" id="cancel-post-ad-btn" class->
+                                Cancel
+                            </button>
+                            <button type="submit" class="inline-flex justify-center rounded-lg border border-transparent bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2">
+                                Post Ad
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Custom Message Modal (replaces alert()) -->
+        <div id="message-modal" class="modal fixed inset-0 z-[100] overflow-y-auto bg-gray-500 bg-opacity-75 hidden" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+            <div class="flex items-center justify-center min-h-full p-4 text-center sm:p-0">
+                <div class="modal-content relative bg-white rounded-lg shadow-xl overflow-hidden max-w-sm w-full p-6 transition-all transform opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
+                    <div class="text-center">
+                        <div id="message-icon" class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100">
+                            <!-- Icon will be set by JS -->
+                        </div>
+                        <h3 class="text-lg font-medium leading-6 text-gray-900 mt-4" id="message-title">Message</h3>
+                        <div class="mt-2">
+                            <p class="text-sm text-gray-500" id="message-text">Your message here.</p>
+                        </div>
+                        <div class="mt-5">
+                            <button id="message-close-btn" type="button" class="w-full inline-flex justify-center rounded-lg border border-transparent shadow-sm px-4 py-2 bg-indigo-600 text-base font-medium text-white hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 sm:text-sm">
+                                OK
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            onAuthStateChanged, 
+            createUserWithEmailAndPassword, 
+            signInWithEmailAndPassword, 
+            sendEmailVerification,
+            signOut
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            collection, 
+            addDoc, 
+            onSnapshot,
+            serverTimestamp,
+            doc
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Firebase Configuration ---
+        // These global variables are provided by the environment.
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+        // Initialize Firebase
+        let app, auth, db;
+        try {
+            app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+        } catch (e) {
+            console.error("Error initializing Firebase:", e);
+            showMessage("Error", "Could not connect to services. Please try again later.", "error");
+        }
+
+        // --- App State ---
+        let currentUser = null;
+        let userId = null;
+        const adsCollectionPath = `artifacts/${appId}/public/data/ads`;
+
+        // --- UI Element References ---
+        const loggedOutLinks = document.getElementById('logged-out-links');
+        const loggedInLinks = document.getElementById('logged-in-links');
+        const userEmailEl = document.getElementById('user-email');
+        const adsContainer = document.getElementById('ads-container');
+        const noAdsMessage = document.getElementById('no-ads-message');
+        const loadingSpinner = document.getElementById('loading-spinner');
+
+        // Auth Modals
+        const authModal = document.getElementById('auth-modal');
+        const loginForm = document.getElementById('login-form');
+        const registerForm = document.getElementById('register-form');
+        const loginFormEl = document.getElementById('login-form-element');
+        const registerFormEl = document.getElementById('register-form-element');
+
+        // Post Ad Modal
+        const postAdModal = document.getElementById('post-ad-modal');
+        const postAdForm = document.getElementById('post-ad-form');
+
+        // --- Modal Utility Functions ---
+        function showModal(modal) {
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('.modal-content').classList.remove('opacity-0', 'translate-y-4', 'sm:translate-y-0', 'sm:scale-95');
+                modal.querySelector('.modal-content').classList.add('opacity-100', 'translate-y-0', 'sm:scale-100');
+            }, 10);
+        }
+
+        function hideModal(modal) {
+            modal.classList.add('opacity-0');
+            modal.querySelector('.modal-content').classList.add('opacity-0', 'translate-y-4', 'sm:translate-y-0', 'sm:scale-95');
+            modal.querySelector('.modal-content').classList.remove('opacity-100', 'translate-y-0', 'sm:scale-100');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 250);
+        }
+
+        // --- Custom Message Box (Replaces alert()) ---
+        const messageModal = document.getElementById('message-modal');
+        const messageTitle = document.getElementById('message-title');
+        const messageText = document.getElementById('message-text');
+        const messageIcon = document.getElementById('message-icon');
+        const messageCloseBtn = document.getElementById('message-close-btn');
+
+        const icons = {
+            success: `<svg class="h-6 w-6 text-green-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>`,
+            error: `<svg class="h-6 w-6 text-red-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>`,
+            info: `<svg class="h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.25 11.25l.041-.02a.75.75 0 011.063.852l-.708 2.836a.75.75 0 001.063.853l.041-.021M21 12a9 9 0 11-18 0 9 9 0 0118 0zm-9-3.75h.008v.008H12V8.25z" /></svg>`
+        };
+        const iconBgs = {
+            success: 'bg-green-100',
+            error: 'bg-red-100',
+            info: 'bg-blue-100'
+        };
+
+        function showMessage(title, text, type = 'info') {
+            messageTitle.innerText = title;
+            messageText.innerText = text;
+            messageIcon.innerHTML = icons[type];
+            messageIcon.className = `mx-auto flex h-12 w-12 items-center justify-center rounded-full ${iconBgs[type]}`;
+            showModal(messageModal);
+        }
+        messageCloseBtn.addEventListener('click', () => hideModal(messageModal));
+
+
+        // --- Authentication ---
+
+        // Listen for auth state changes
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                // User is signed in
+                currentUser = user;
+                userId = user.uid;
+                userEmailEl.textContent = user.email;
+                loggedInLinks.classList.remove('hidden');
+                loggedInLinks.classList.add('flex');
+                loggedOutLinks.classList.add('hidden');
+                
+                // Check if email is verified
+                if (!user.emailVerified) {
+                    showMessage(
+                        "Verify Your Email", 
+                        "Your email is not verified. Please check your inbox for a verification link. You may not be able to post ads until you verify.", 
+                        "info"
+                    );
+                }
+                
+                // Fetch data only when user is logged in
+                listenForAds();
+                
+            } else {
+                // User is signed out
+                currentUser = null;
+                userId = null;
+                userEmailEl.textContent = '';
+                loggedInLinks.classList.add('hidden');
+                loggedInLinks.classList.remove('flex');
+                loggedOutLinks.classList.remove('hidden');
+                
+                // Clear ads and show a message
+                adsContainer.innerHTML = '';
+                noAdsMessage.textContent = "Please log in to see ads.";
+                noAdsMessage.classList.remove('hidden');
+                loadingSpinner.classList.add('hidden');
+            }
+        });
+
+        // Register
+        registerFormEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('register-email').value;
+            const password = document.getElementById('register-password').value;
+
+            try {
+                const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                // Send verification email
+                await sendEmailVerification(userCredential.user);
+                
+                hideModal(authModal);
+                showMessage(
+                    "Registration Successful", 
+                    "A verification email has been sent to your inbox. Please verify your email before posting.", 
+                    "success"
+                );
+                
+            } catch (error) {
+                console.error("Register error:", error);
+                showMessage("Registration Failed", getFriendlyAuthError(error.code), "error");
+            }
+        });
+
+        // Login
+        loginFormEl.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                hideModal(authModal);
+                // Auth state listener will handle the rest
+            } catch (error) {
+                console.error("Login error:", error);
+                showMessage("Login Failed", getFriendlyAuthError(error.code), "error");
+            }
+        });
+
+        // Logout
+        document.getElementById('logout-btn').addEventListener('click', async () => {
+            try {
+                await signOut(auth);
+            } catch (error) {
+                console.error("Logout error:", error);
+                showMessage("Logout Failed", error.message, "error");
+            }
+        });
+
+        // Auth Error Helper
+        function getFriendlyAuthError(code) {
+            switch (code) {
+                case 'auth/invalid-email':
+                    return 'Please enter a valid email address.';
+                case 'auth/email-already-in-use':
+                    return 'This email address is already registered.';
+                case 'auth/weak-password':
+                    return 'Your password must be at least 6 characters long.';
+                case 'auth/user-not-found':
+                case 'auth/wrong-password':
+                case 'auth/invalid-credential':
+                    return 'Incorrect email or password. Please try again.';
+                
+                // This is the error you are seeing. 
+                // It means Email/Password sign-in is not enabled in your Firebase project.
+                case 'auth/operation-not-allowed':
+                    return 'Error: Email/Password sign-in is not enabled for this project. Please enable it in the Firebase console.';
+                    
+                default:
+                    return 'An unknown error occurred. Please try again.';
+            }
+        }
+
+
+        // --- Firestore (Classified Ads) ---
+
+        // Post a new ad
+        postAdForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            // Check for verified email
+            if (!currentUser.emailVerified) {
+                showMessage("Email Not Verified", "You must verify your email address before you can post an ad. Please check your inbox.", "error");
+                return;
+            }
+
+            const title = document.getElementById('ad-title').value;
+            const price = parseFloat(document.getElementById('ad-price').value);
+            const description = document.getElementById('ad-description').value;
+
+            try {
+                const docRef = await addDoc(collection(db, adsCollectionPath), {
+                    title: title,
+                    price: price,
+                    description: description,
+                    authorEmail: currentUser.email,
+                    authorUid: currentUser.uid,
+                    createdAt: serverTimestamp() // Use server timestamp
+                });
+                
+                hideModal(postAdModal);
+                postAdForm.reset();
+                showMessage("Ad Posted!", "Your classified ad has been posted successfully.", "success");
+
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                showMessage("Post Failed", "There was an error posting your ad. Please try again.", "error");
+            }
+        });
+
+        // Listen for new ads in real-time
+        function listenForAds() {
+            const adsCollection = collection(db, adsCollectionPath);
+            
+            onSnapshot(adsCollection, (snapshot) => {
+                loadingSpinner.classList.add('hidden');
+                if (snapshot.empty) {
+                    adsContainer.innerHTML = ''; // Clear old ads
+                    noAdsMessage.textContent = "No ads posted yet. Be the first!";
+                    noAdsMessage.classList.remove('hidden');
+                    return;
+                }
+
+                noAdsMessage.classList.add('hidden');
+                
+                const ads = [];
+                snapshot.forEach((doc) => {
+                    ads.push({ id: doc.id, ...doc.data() });
+                });
+
+                // Sort ads by creation time (newest first) in memory
+                ads.sort((a, b) => {
+                    const timeA = a.createdAt?.toDate() || 0;
+                    const timeB = b.createdAt?.toDate() || 0;
+                    return timeB - timeA;
+                });
+
+                renderAds(ads);
+
+            }, (error) => {
+                console.error("Error fetching ads: ", error);
+                loadingSpinner.classList.add('hidden');
+                showMessage("Error", "Could not fetch new listings.", "error");
+            });
+        }
+
+        // Render ads to the DOM
+        function renderAds(ads) {
+            adsContainer.innerHTML = ''; // Clear existing ads before rendering
+            ads.forEach(ad => {
+                const adElement = document.createElement('div');
+                adElement.className = 'bg-white rounded-lg shadow-md overflow-hidden flex flex-col';
+                adElement.innerHTML = `
+                    <div class="p-6 flex-grow">
+                        <div class="flex justify-between items-center">
+                            <h3 class="text-xl font-semibold text-gray-900 truncate">${escapeHTML(ad.title)}</h3>
+                            <span class="text-xl font-bold text-indigo-600">$${ad.price.toFixed(2)}</span>
+                        </div>
+                        <p class="mt-4 text-gray-600 flex-grow">${escapeHTML(ad.description)}</p>
+                    </div>
+                    <div class="bg-gray-50 px-6 py-3">
+                        <p class="text-sm text-gray-500">Posted by: <span class="font-medium text-gray-700">${escapeHTML(ad.authorEmail)}</span></p>
+                        <p class="text-sm text-gray-500">Posted on: ${ad.createdAt ? ad.createdAt.toDate().toLocaleDateString() : 'Just now'}</p>
+                    </div>
+                `;
+                adsContainer.appendChild(adElement);
+            });
+        }
+        
+        // Simple HTML escaper
+        function escapeHTML(str) {
+            return str.replace(/[&<>"']/g, function(m) {
+                return {
+                    '&': '&amp;',
+                    '<': '&lt;',
+                    '>': '&gt;',
+                    '"': '&quot;',
+                    "'": '&#39;'
+                }[m];
+            });
+        }
+
+
+        // --- Auth Modal Toggle Logic ---
+        document.getElementById('show-login-btn').addEventListener('click', () => {
+            registerForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+            showModal(authModal);
+        });
+
+        document.getElementById('show-register-btn').addEventListener('click', () => {
+            loginForm.classList.add('hidden');
+            registerForm.classList.remove('hidden');
+            showModal(authModal);
+        });
+
+        document.getElementById('switch-to-register').addEventListener('click', () => {
+            loginForm.classList.add('hidden');
+            registerForm.classList.remove('hidden');
+        });
+
+        document.getElementById('switch-to-login').addEventListener('click', () => {
+            registerForm.classList.add('hidden');
+            loginForm.classList.remove('hidden');
+        });
+        
+        // Close auth modal if clicking outside the content
+        authModal.addEventListener('click', (e) => {
+            if (e.target === authModal) {
+                hideModal(authModal);
+            }
+        });
+
+        // --- Post Ad Modal Toggle Logic ---
+        document.getElementById('show-post-ad-btn').addEventListener('click', () => {
+            showModal(postAdModal);
+        });
+
+        document.getElementById('cancel-post-ad-btn').addEventListener('click', () => {
+            hideModal(postAdModal);
+        });
+
+        postAdModal.addEventListener('click', (e) => {
+            if (e.target === postAdModal) {
+                hideModal(postAdModal);
+            }
+        });
+
+    </script>
+</body>
+</html>
+
